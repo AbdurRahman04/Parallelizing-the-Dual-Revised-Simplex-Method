@@ -1,1 +1,50 @@
-# Parallelizing-the-Dual-Revised-Simplex-Method
+# Parallelizing the Dual Revised Simplex Method
+
+This project reproduces the HSOL, PAMI and SIP benchmark comparisons of Huangfu and Hall (2018). It also evaluates a dense NumPy suboptimization model, candidate selection variants, a solver selector and a HiGHS and Clp cross check.
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AbdurRahman04/Parallelizing-the-Dual-Revised-Simplex-Method/blob/main/Parallel_Dual_Simplex_Replication.ipynb)
+
+## Results used in the report
+
+| File | Contents |
+| --- | --- |
+| `results/hsol_runs.csv` | 142 recorded runs on 30 benchmark LPs. There are 137 optimal runs and five timeouts. The run records supply the report’s HSOL comparisons, per model medians and selector study. |
+| `results/hsol_environment.json` | Archived source revision, benchmark URL, checksum and configurations. |
+| `results/highs_clp_demo.csv` | Timings as printed by the executed notebook for the three generated demo LPs. This is the separate HiGHS and Clp comparison. |
+| `results/table2_analogue.csv` and `results/extension_heuristics.csv` | Cutoff sweep and candidate selection variants from the NumPy cost model on 30 generated LPs. |
+| `results/sgpf5y6_ipm.json` | Verified HiGHS IPM objective and residuals for the one model checked separately. |
+
+The matched geometric mean speedups over serial HSOL were 0.631 for PAMI with one requested thread, 0.618 for PAMI with eight, and 0.750 for SIP with eight. The solver selector chose HSOL for all 27 eligible models.
+
+## Recompute archived values and figures
+
+Use Python 3.11 or later. The following commands start from the repository root.
+
+```bash
+python -m pip install -r requirements.txt
+python scripts/recompute_archive_stats.py
+OPENBLAS_NUM_THREADS=1 python scripts/make_figures.py
+```
+
+The script groups successful runs by model and configuration and calculates median times before forming matched speedup ratios. Its figure outputs are written to `figures/`. The recorded CSVs remain the source for the submitted report.
+
+## Rerun the HiGHS comparison and cost model
+
+Open the notebook in Colab and run all cells with `SCOPE = "demo"`. Three generated LPs are used for the solver comparison. The cost model and candidate heuristic evaluation use a separate set of 30 generated covering LPs. The notebook fixes generation seeds and writes outputs under `results/` inside its runtime. On Debian or Ubuntu, install `coinor-clp` if you want the Clp rows. An existing notebook results directory is treated as a cache. Start a fresh runtime to obtain new timings.
+
+## Download the benchmark and rerun HSOL
+
+The [University of Edinburgh benchmark page](https://webhomes.maths.ed.ac.uk/hall/HuHa13/) provides the [MPS archive](https://webhomes.maths.ed.ac.uk/hall/HuHa13/HuHa13_TestSet.zip). The harness checks the archive against the recorded SHA256 checksum. The inspected archive contains all 30 instances, including `dcp2`. The solver source is [HSOL](https://github.com/jajhall/hsol), revision `330fd9fb578273386ba9fdf3b7b3ddcc4f2be7e0`.
+
+Use Linux with Git, GCC and OpenMP. Use at least eight available CPU cores for the full plan. The recorded harness requests the same thread counts and uses the original 1800 second limit.
+
+```bash
+python scripts/01_replicate.py env
+python scripts/01_replicate.py build --no-factor-fix
+python scripts/01_replicate.py fetch
+python scripts/01_replicate.py run --profile full --run-plan results/hsol_runs.csv --limit-override 1800
+python scripts/01_replicate.py analyze
+python scripts/check_sgpf5y6.py hsol_work/testset/HuHa13_TestSet/sgpf5y6
+```
+
+Fresh HSOL timings and logs go to `hsol_work/`. The archive did not record compiler flags, processor affinity or CPU quotas. These commands rerun the recorded configurations with a documented build and may produce different wall times. The full plan can take many hours.

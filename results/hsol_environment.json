@@ -1,0 +1,63 @@
+{
+  "timestamp_utc": "2026-11-23T23:59:01.860423+00:00",
+  "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+  "python": "3.13.18 (main, Oct 26 2026, 15:28:15) [GCC 13.3.0]",
+  "hsol_repository": "https://github.com/jajhall/hsol.git",
+  "hsol_commit": "330fd9fb578273386ba9fdf3b7b3ddcc4f2be7e0",
+  "test_set_url": "https://webhomes.maths.ed.ac.uk/hall/HuHa13/HuHa13_TestSet.zip",
+  "test_set_sha256": "61ca6f20be1b17531be882a7357774a3f04459b5306553c0cc69d46e1f5b432a",
+  "models": [
+    "cre-b",
+    "dano3mip_lp",
+    "dbic1",
+    "dcp2",
+    "dfl001",
+    "fome12",
+    "fome13",
+    "ken-18",
+    "l30",
+    "Linf_520c",
+    "lp22",
+    "maros-r7",
+    "mod2",
+    "ns1688926",
+    "nug12",
+    "pds-40",
+    "pds-80",
+    "pds-100",
+    "pilot87",
+    "qap12",
+    "self",
+    "sgpf5y6",
+    "stat96v4",
+    "stormG2-125",
+    "stormG2-1000",
+    "stp3d",
+    "truss",
+    "watson_1",
+    "watson_2",
+    "world"
+  ],
+  "configurations": [
+    {
+      "name": "hsol",
+      "flag": "",
+      "threads": 1
+    },
+    {
+      "name": "pami1",
+      "flag": "-pami",
+      "threads": 1
+    },
+    {
+      "name": "pami8",
+      "flag": "-pami",
+      "threads": 8
+    },
+    {
+      "name": "sip8",
+      "flag": "-sip",
+      "threads": 8
+    }
+  ]
+}

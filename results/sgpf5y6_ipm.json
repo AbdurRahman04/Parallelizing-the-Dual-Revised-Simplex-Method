@@ -1,0 +1,9 @@
+{
+  "model": "sgpf5y6",
+  "highs_version": "1.16.0",
+  "status": "Optimal",
+  "objective": -6479.76411083001,
+  "objective_from_primal": -6479.76411083001,
+  "max_primal_infeasibility": 5.820766091346741e-11,
+  "max_dual_infeasibility": 9.774340000000108e-08
+}
