@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Explore how HSOL, SIP and PAMI organize a dual simplex iteration and compare their benchmark performance.">
+<title>Inside the dual simplex iteration</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#eff5fb;--muted:#b7c9da;--body:#0e1928;--panel:#142438;--line:#39506a;--accent:#76d9ff;font:16px/1.55 system-ui,sans-serif}
+body{margin:0;background:var(--body);color:var(--ink)}
+main{max-width:1070px;margin:auto;padding:32px 22px 44px}
+a{color:#a1ddff}nav{display:flex;flex-wrap:wrap;gap:10px 20px}
+header{padding:28px 0 16px}h1{font-size:clamp(2.15rem,6vw,3.75rem);line-height:1.04;max-width:720px;margin:0 0 12px;letter-spacing:-.035em}
+header p{color:var(--muted);max-width:660px;margin:0}h2{margin:0 0 8px;font-size:clamp(1.34rem,3vw,1.8rem)}
+section{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:clamp(14px,3vw,25px);margin:16px 0 24px}
+p{margin:8px 0}p.note{color:var(--muted);font-size:.91rem}
+button{font:inherit;cursor:pointer;border:1px solid #536c86;border-radius:7px;background:#20374f;color:var(--ink);padding:5px 12px;min-height:38px}
+button:disabled{opacity:.47;cursor:default}button:focus-visible,a:focus-visible,input:focus-visible{outline:2px solid #d8f3ff;outline-offset:3px}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:15px 0 13px}
+.buttons{display:flex;flex-wrap:wrap;gap:8px}
+.mode[aria-pressed=true],#play{background:var(--accent);border-color:var(--accent);color:#102033;font-weight:750}
+#play{min-width:5em}
+.flow{min-height:163px;display:grid;gap:10px;align-items:center;padding:12px 0}
+.flow.linear{grid-template-columns:repeat(var(--columns),minmax(0,1fr))}
+.flow.sip{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-areas:"start weight weight end" "start price solve end"}
+.flow.sip .start{grid-area:start}.flow.sip .weight{grid-area:weight}.flow.sip .price{grid-area:price}.flow.sip .solve{grid-area:solve}.flow.sip .end{grid-area:end}
+.node{position:relative;display:grid;place-content:center;min-height:63px;padding:8px;text-align:center;background:#192d43;border:1px solid #48617d;border-radius:9px;font-size:.89rem;font-weight:650}
+.node[data-state=complete]{background:#24364a}.node[data-state=active]{background:#2b4056;border-color:var(--accent);outline:1px solid var(--accent);box-shadow:0 0 18px color-mix(in srgb,var(--accent) 25%,transparent)}
+.flow.linear .node:not(:last-child)::after{content:"";position:absolute;right:-10px;top:50%;width:9px;border-top:1px solid #7390ad}
+.flow.sip .weight::after,.flow.sip .price::after,.flow.sip .solve::after{content:"";position:absolute;right:-10px;top:50%;width:9px;border-top:1px solid #7390ad}
+.flow.sip .start::after{content:"";position:absolute;right:-10px;top:calc(50% - 40px);width:9px;height:80px;border-block:1px solid #7390ad;border-left:1px solid #7390ad}
+.node small{display:block;font-weight:500;color:var(--muted);font-size:.76rem;margin-top:3px}
+.status{display:grid;grid-template-columns:1fr auto;gap:3px 12px;border:1px solid var(--line);border-left:4px solid var(--accent);padding:10px 13px;border-radius:8px;background:#102033}
+.status p{grid-column:1/-1;margin:0;color:var(--muted);font-size:.94rem}.state-number{font-size:.83rem;color:var(--accent)}
+progress{width:100%;height:8px;margin:13px 0 0;accent-color:var(--accent)}
+.chart-controls{margin-top:16px}.chart-controls label{display:flex;gap:10px;align-items:center;justify-content:space-between;font-weight:700}
+#threshold{width:100%;accent-color:#76d9ff}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:10px}
+figure{margin:0;background:#102033;border:1px solid var(--line);border-radius:9px;padding:12px}figcaption{font-weight:700}
+canvas{display:block;width:100%;height:225px;margin-top:4px}
+.counts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;text-align:center;font-size:.8rem}
+.counts strong{display:block;font-size:.94rem;white-space:nowrap}
+footer{color:var(--muted);font-size:.91rem}
+@media(max-width:650px){
+ main{padding-inline:13px}.charts{grid-template-columns:1fr}.flow.linear{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .flow.linear .node::after,.flow.sip .node::after{display:none}
+ .flow.sip{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-areas:"start end" "weight weight" "price solve"}
+ .node{min-height:56px;font-size:.84rem}canvas{height:190px}
+}
+@media(prefers-reduced-motion:no-preference){.node,button{transition:background-color .2s,border-color .2s,box-shadow .2s}}
+</style>
+</head>
+<body>
+<main>
+<nav aria-label="Project links">
+<a href="https://github.com/AbdurRahman04/Parallelizing-the-Dual-Revised-Simplex-Method">Project repository</a>
+<a href="https://colab.research.google.com/github/AbdurRahman04/Parallelizing-the-Dual-Revised-Simplex-Method/blob/main/Parallel_Dual_Simplex_Replication.ipynb">Open in Colab</a>
+</nav>
+<header>
+<h1>Inside the dual simplex iteration</h1>
+<p>Walk through a pivot, see where tasks run in parallel, then explore the timings from the 30 benchmark problems.</p>
+</header>
+<section aria-labelledby="walkthrough-title" id="walkthrough">
+<h2 id="walkthrough-title">Play the solver walkthrough</h2>
+<p id="method-description" class="note">SIP overlaps independent tasks within one pivot.</p>
+<div class="toolbar">
+<div class="buttons" aria-label="Solver method" role="group">
+<button class="mode" type="button" data-method="hsol" aria-pressed="false">HSOL</button>
+<button class="mode" type="button" data-method="sip" aria-pressed="true">SIP</button>
+<button class="mode" type="button" data-method="pami" aria-pressed="false">PAMI</button>
+</div>
+<div class="buttons" aria-label="Walkthrough controls" role="group">
+<button id="play" type="button">Play</button><button id="step" type="button">Step</button><button id="reset" type="button">Reset</button>
+</div>
+</div>
+<div id="flow" class="flow sip" aria-label="Solver tasks">
+<div class="node start" data-state="active">Choose row and BTRAN</div>
+<div class="node weight">Weight solve</div>
+<div class="node price">Price and choose column</div>
+<div class="node solve">Column solve and dual update</div>
+<div class="node end">Update solution and basis</div>
+</div>
+<div class="status" id="stage-info">
+<strong id="stage-title">Start one pivot</strong><span class="state-number" id="stage-number">1 of 4</span>
+<p id="stage-detail">Find the leaving row and compute the pivot row through a transpose basis solve.</p>
+</div>
+<progress id="stage-progress" value="1" max="4" aria-label="Walkthrough progress"></progress>
+<p class="note">BTRAN is a transpose basis solve. FTRAN is a forward basis solve. The walkthrough uses a schematic sequence.</p>
+<noscript><p>Enable JavaScript to play the walkthrough and adjust the benchmark cutoff.</p></noscript>
+</section>
+<section aria-labelledby="bench-title" id="benchmark">
+<h2 id="bench-title">Explore the benchmark results</h2>
+<p class="note">Move the cutoff to see how many problems each solver finished within a multiple of the fastest time for that problem. The comparison includes all 30 problems and counts timeouts as unsolved.</p>
+<div class="chart-controls">
+<label for="threshold">Relative time cutoff <output id="threshold-value" for="threshold">1.50×</output></label>
+<input id="threshold" type="range" min="1" max="5" step=".01" value="1.5">
+</div>
+<div class="charts">
+<figure><figcaption>Published benchmark</figcaption><canvas id="published" aria-label="Performance profile for the published benchmark"></canvas><div class="counts" id="published-counts"></div></figure>
+<figure><figcaption>Recorded HSOL runs</figcaption><canvas id="recorded" aria-label="Performance profile for the recorded benchmark runs"></canvas><div class="counts" id="recorded-counts"></div></figure>
+</div>
+<p class="note">Counts below each chart show the number of problems solved within the selected cutoff. HSOL, PAMI 1, PAMI 8, and SIP 8 are the four recorded configurations.</p>
+</section>
+<footer>Algorithm source and published timings. <a href="https://doi.org/10.1007/s12532-017-0130-5">Huangfu and Hall (2018)</a></footer>
+</main>
+<script id="benchmark-data" type="application/json">{"total":30,"labels":["HSOL","PAMI 1","PAMI 8","SIP 8"],"published":[[1.94936709,2.18717802,1.3361366,1.53871499,1.86053883,1.69758637,1.64344298,1.204947,1.31291391,1.37058654,1.63278008,1.22256569,1.3062458,1.74704724,1.76563437,1.35571809,1.17614354,1.27828152,1.50304878,2.5754717,1.72113022,2.10135389,2.2909132,1.25806452,1.56658034,2.33475438,1.75617284,1.38264911,1.40853432,1.39895013],[1.61181435,3.1974814,2.8343527,1.84184514,2.82091918,2.76668244,2.39633125,1.45347468,2.89403974,3.76670216,2.75311203,4.2488408,2.47044997,2.76870079,2.84115884,2.07978723,2.16274956,2.04382556,2.41463415,2.84629544,2.91400491,2.89469725,3.66003617,1.60394265,2.14589403,2.91198269,2.44753086,1.69984508,1.64044527,2.52230971],[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.03311258,1.47933374,1.0,2.48531685,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.37285012,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0],[1.59493671,1.31253578,1.132263,1.2800659,1.34231379,1.33696167,1.3076109,1.51354535,1.0,1.0,1.1379668,1.0,1.08764271,1.27559055,1.53246753,1.20212766,1.13747789,1.18868739,1.13719512,3.09249885,1.0,3.28525762,1.15506329,1.7921147,1.90158627,2.00668984,1.12037037,1.83191325,1.87940631,1.12831729]],"recorded":[[1.0,1.0,1.63634589,1.01996111,1.0,1.0,1.0,1.0,1.0,null,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.08921342,1.0,1.0,1.0,1.0,1.0,1.0,1.2058702,1.0,1.02218594,1.0,1.0],[1.2942756,1.71626219,1.11731583,1.0,1.80231214,1.90194532,1.98554889,1.64643826,2.30576533,null,1.78171836,3.25066444,2.13612122,1.77091562,1.36584972,2.08432002,1.6866189,2.05886851,1.16620879,3.17140007,1.61910622,1.32803795,1.44249613,1.50388693,1.27510079,1.17930821,1.27516313,1.13433281,1.2015018,2.24245157],[1.3066032,2.32019192,1.0,1.02112767,1.96379678,1.91715752,1.81499317,1.8184467,2.53426045,null,2.17924787,3.441947,1.97353982,1.88430082,1.58521913,1.92574716,1.54396301,1.83020327,1.40095431,3.65207913,1.70727547,1.13505177,1.49847523,1.72056537,1.06070398,1.0,1.87560739,1.0,1.04305538,2.05754953],[1.48199683,1.5077173,null,1.31678548,1.49041679,1.38630799,1.38293647,2.09966844,1.31469884,null,1.29673346,1.03113372,1.30736885,1.07668063,1.32085622,1.47981639,1.34709527,1.40120537,1.0,1.30215317,1.13510363,1.09768896,1.47758818,2.15095406,1.19098006,1.5674918,1.44536998,1.12206464,1.25835639,1.36407334]]}</script>
+<script>
+const get = id => document.getElementById(id);
+const methods = {
+ hsol: {
+  color:'#76d9ff', description:'HSOL completes the pivot steps in sequence.',
+  nodes:[['Choose leaving row','Row selection'],['BTRAN and ratio test','Entering column'],['Forward solves','Pivot vectors'],['Update solution and basis','One pivot']],
+  stages:[
+   ['Choose the leaving row','Select a basic variable that violates its bounds.',[0]],
+   ['Find the entering variable','A transpose basis solve provides the pivot row. The ratio test selects the entering variable.',[1]],
+   ['Compute the forward solves','Apply the basis factors to obtain the vectors needed for the pivot.',[2]],
+   ['Complete one pivot','Update the solution and basis factors before starting the next iteration.',[3]]
+  ]
+ },
+ sip: {
+  color:'#ffbc73', description:'SIP overlaps independent tasks within one pivot.',
+  nodes:[['Choose row and BTRAN','', 'start'],['Weight solve','FTRAN for steepest edge weights','weight'],['Price and choose column','','price'],['Column solve and dual update','','solve'],['Update solution and basis','','end']],
+  stages:[
+   ['Start one pivot','Find the leaving row and compute the pivot row through a transpose basis solve.',[0]],
+   ['Overlap pricing with the weight solve','Pricing and the ratio test proceed while another task computes the weight update vector.',[1,2]],
+   ['Overlap the remaining pivot tasks','The column solve and dual update may proceed while the weight solve is still running.',[1,3]],
+   ['Finish the pivot','The tasks join for the solution and basis updates.',[4]]
+  ]
+ },
+ pami: {
+  color:'#85e0b1', description:'PAMI groups candidate work across several pivots.',
+  nodes:[['Select candidates','Leaving rows'],['Batch BTRAN','Parallel transpose solves'],['Minor pivots','Ordered pivots'],['Batch FTRAN','Parallel forward solves'],['Update basis factors','Major update']],
+  stages:[
+   ['Select several leaving candidates','Choose promising rows from the current basis.',[0]],
+   ['Prepare candidate rows together','Independent transpose solves compute the rows for the candidate pivots.',[1]],
+   ['Accept minor pivots in order','Each accepted pivot updates the data used to evaluate later candidates.',[2]],
+   ['Group the forward solves','The accepted pivots supply forward solves for the major update.',[3]],
+   ['Update the basis factors','Apply the accepted pivots through a collective basis update.',[4]]
+  ]
+ }
+};
+const modes = [...document.querySelectorAll('.mode')];
+const flow = get('flow'), play = get('play'), step = get('step');
+let method = 'sip', stage = 0, timer = null;
+
+function pause() {
+  clearInterval(timer);
+  timer = null;
+  play.textContent = 'Play';
+}
+
+function showStage() {
+  const {stages} = methods[method];
+  const [title, explanation, active] = stages[stage];
+  const worked = new Set(stages.slice(0, stage).flatMap(([, , nodes]) => nodes));
+  [...flow.children].forEach((node, index) => {
+    node.dataset.state = active.includes(index) ? 'active' : worked.has(index) ? 'complete' : 'waiting';
+  });
+  get('stage-title').textContent = title;
+  get('stage-detail').textContent = explanation;
+  get('stage-number').textContent = `${stage + 1} of ${stages.length}`;
+  get('stage-progress').max = stages.length;
+  get('stage-progress').value = stage + 1;
+  step.disabled = stage === stages.length - 1;
+}
+
+function chooseMethod(key) {
+  pause();
+  method = key;
+  stage = 0;
+  const {color, description, nodes} = methods[key];
+  get('walkthrough').style.setProperty('--accent', color);
+  get('method-description').textContent = description;
+  for (const button of modes) button.setAttribute('aria-pressed', String(button.dataset.method === key));
+  flow.className = `flow ${key === 'sip' ? 'sip' : 'linear'}`;
+  flow.style.setProperty('--columns', nodes.length);
+  flow.replaceChildren(...nodes.map(([name, detail, area]) => {
+    const div = document.createElement('div');
+    div.className = area ? `node ${area}` : 'node';
+    div.textContent = name;
+    if (detail) {
+      const note = document.createElement('small');
+      note.textContent = detail;
+      div.append(note);
+    }
+    return div;
+  }));
+  showStage();
+}
+
+function advance() {
+  if (!step.disabled) {
+    stage++;
+    showStage();
+  }
+  if (step.disabled) pause();
+}
+
+function start() {
+  if (step.disabled) {
+    stage = 0;
+    showStage();
+  }
+  play.textContent = 'Pause';
+  timer = setInterval(advance, 1750);
+}
+
+for (const button of modes) button.addEventListener('click', () => chooseMethod(button.dataset.method));
+step.addEventListener('click', () => { pause(); advance(); });
+get('reset').addEventListener('click', () => chooseMethod(method));
+play.addEventListener('click', () => timer === null ? start() : pause());
+chooseMethod(method);
+if (!matchMedia('(prefers-reduced-motion: reduce)').matches) start();
+
+const results = JSON.parse(get('benchmark-data').textContent);
+const colors = ['#76d9ff','#ffbc73','#85e0b1','#d6a9ff'];
+const threshold = get('threshold');
+const chartIds = ['published','recorded'];
+const matches = (ratios, value) => ratios.filter(ratio => ratio !== null && ratio <= value + 1e-9).length;
+
+function drawChart(id, cutoff) {
+  const canvas = get(id);
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (width < 80) return;
+  const ratio = Math.min(devicePixelRatio || 1, 2);
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(ratio, ratio);
+  const x = value => 36 + (width - 50) * (value - 1) / 4;
+  const y = share => height - 24 - (height - 35) * share;
+  ctx.font = '11px system-ui';
+  ctx.fillStyle = '#b7c9da';
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = '#32485e';
+  ctx.textAlign = 'right';
+  for (let tick = 0; tick <= 4; tick++) {
+    const ypos = y(tick / 4);
+    ctx.fillText(`${25 * tick}%`, 31, ypos);
+    ctx.beginPath();
+    ctx.moveTo(x(1), ypos);
+    ctx.lineTo(x(5), ypos);
+    ctx.stroke();
+  }
+  ctx.textAlign = 'center';
+  for (let tick = 1; tick <= 5; tick++) ctx.fillText(`${tick}×`, x(tick), height - 10);
+
+  results[id].forEach((ratios, index) => {
+    const values = [...new Set([1, ...ratios.filter(r => r > 1 && r < 5), 5])].sort((a, b) => a - b);
+    ctx.strokeStyle = colors[index];
+    ctx.lineWidth = 2;
+    ctx.setLineDash([[], [6, 3], [9, 3, 2, 3], [2, 3]][index]);
+    let prior = matches(ratios, 1) / results.total;
+    ctx.beginPath();
+    ctx.moveTo(x(1), y(prior));
+    for (const value of values.slice(1)) {
+      ctx.lineTo(x(value), y(prior));
+      prior = matches(ratios, value) / results.total;
+      ctx.lineTo(x(value), y(prior));
+    }
+    ctx.stroke();
+  });
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.strokeStyle = '#fce6a2';
+  ctx.lineWidth = 1;
+  ctx.moveTo(x(cutoff), y(0));
+  ctx.lineTo(x(cutoff), y(1));
+  ctx.stroke();
+
+  get(`${id}-counts`).replaceChildren(...results[id].map((values, i) => {
+    const span = document.createElement('span');
+    span.style.color = colors[i];
+    const label = document.createElement('strong');
+    label.textContent = results.labels[i];
+    span.append(label, `${matches(values, cutoff)} / ${results.total}`);
+    return span;
+  }));
+}
+
+function updateCharts() {
+  const cutoff = Number(threshold.value);
+  get('threshold-value').textContent = `${cutoff.toFixed(2)}×`;
+  for (const id of chartIds) drawChart(id, cutoff);
+}
+
+threshold.addEventListener('input', updateCharts);
+new ResizeObserver(updateCharts).observe(get('benchmark'));
+updateCharts();
+</script>
+</body>
+</html>
