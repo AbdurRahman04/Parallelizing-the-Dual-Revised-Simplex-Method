@@ -4,6 +4,12 @@ This project reproduces the HSOL, PAMI and SIP benchmark comparisons of Huangfu 
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AbdurRahman04/Parallelizing-the-Dual-Revised-Simplex-Method/blob/main/Parallel_Dual_Simplex_Replication.ipynb)
 
+## Interactive demo
+
+**[Open the interactive dual simplex demo](https://rawcdn.githack.com/AbdurRahman04/Parallelizing-the-Dual-Revised-Simplex-Method/6b47c16765e5a6071e4341fe95f3e560d7023608/docs/index.html)**
+
+Choose HSOL, SIP, or PAMI and use Play or Step to follow the pivot tasks. Use the time cutoff slider to compare the published and recorded results over the 30 benchmark problems.
+
 ## How the dual simplex methods work
 
 ![Animated explanation of serial HSOL, task overlap in SIP, and grouped pivots in PAMI](figures/dual_simplex_flow.gif)
