@@ -4,6 +4,12 @@ This project reproduces the HSOL, PAMI and SIP benchmark comparisons of Huangfu 
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AbdurRahman04/Parallelizing-the-Dual-Revised-Simplex-Method/blob/main/Parallel_Dual_Simplex_Replication.ipynb)
 
+## Animated solver comparison
+
+![Animated performance profiles comparing the published timings with the archived runs on 30 benchmark LPs](figures/solver_profiles.gif)
+
+The moving cutoff shows how many of the 30 LPs each solver solves within a given multiple of the fastest time on that problem. Timeouts are counted as unsolved. The animation uses the published timings and the archived HSOL runs.
+
 ## Results used in the report
 
 | File | Contents |
@@ -24,13 +30,14 @@ Use Python 3.11 or later. The following commands start from the repository root.
 python -m pip install -r requirements.txt
 python scripts/recompute_archive_stats.py
 OPENBLAS_NUM_THREADS=1 python scripts/make_figures.py
+python scripts/make_profile_animation.py
 ```
 
 The script groups successful runs by model and configuration and calculates median times before forming matched speedup ratios. Its figure outputs are written to `figures/`. The recorded CSVs remain the source for the submitted report.
 
 ## Rerun the HiGHS comparison and cost model
 
-Open the notebook in Colab and run all cells with `SCOPE = "demo"`. Three generated LPs are used for the solver comparison. The cost model and candidate heuristic evaluation use a separate set of 30 generated covering LPs. The notebook fixes generation seeds and writes outputs under `results/` inside its runtime. On Debian or Ubuntu, install `coinor-clp` if you want the Clp rows. An existing notebook results directory is treated as a cache. Start a fresh runtime to obtain new timings.
+Open the notebook in Colab and run all cells. The default `SCOPE = "full"` loads all 30 LPs in the authors’ benchmark for the HiGHS and Clp comparison. It verifies the archive checksum and reports any missing instances before solving. The full run can take many hours and depends on the runtime’s CPU and memory. The cost model and candidate heuristic evaluation use a separate set of 30 generated covering LPs. The notebook fixes generation seeds and writes outputs under `results/` inside its runtime. On Debian or Ubuntu, install `coinor-clp` if you want the Clp rows. An existing notebook results directory is treated as a cache. Start a fresh runtime to obtain new timings.
 
 ## Download the benchmark and rerun HSOL
 
