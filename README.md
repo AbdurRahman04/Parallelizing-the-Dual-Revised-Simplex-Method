@@ -4,6 +4,12 @@ This project reproduces the HSOL, PAMI and SIP benchmark comparisons of Huangfu 
 
 [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AbdurRahman04/Parallelizing-the-Dual-Revised-Simplex-Method/blob/main/Parallel_Dual_Simplex_Replication.ipynb)
 
+## How the dual simplex methods work
+
+![Animated explanation of serial HSOL, task overlap in SIP, and grouped pivots in PAMI](figures/dual_simplex_flow.gif)
+
+HSOL performs the pivot steps in sequence. SIP overlaps independent tasks within one pivot. PAMI computes several candidate rows together, accepts minor pivots in order, and groups forward solves for the major update. The animation shows selected dependencies from the original study. [Huangfu and Hall (2018)](https://doi.org/10.1007/s12532-017-0130-5)
+
 ## Animated solver comparison
 
 ![Animated performance profiles comparing the published timings with the archived runs on 30 benchmark LPs](figures/solver_profiles.gif)
@@ -31,6 +37,7 @@ python -m pip install -r requirements.txt
 python scripts/recompute_archive_stats.py
 OPENBLAS_NUM_THREADS=1 python scripts/make_figures.py
 python scripts/make_profile_animation.py
+python scripts/make_flow_animation.py
 ```
 
 The script groups successful runs by model and configuration and calculates median times before forming matched speedup ratios. Its figure outputs are written to `figures/`. The recorded CSVs remain the source for the submitted report.
